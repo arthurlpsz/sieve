@@ -46,9 +46,11 @@ def search_spotify(track, artist, allow_compilation=False, search_cache=None, de
 
     track_text = str(track).strip()
     artist_text = str(artist).strip()
+    artists = split_artists(artist_text)
+    main_artist = artists[0] if artists else artist_text
 
     def execute_search(title):
-        query = f"track:{title} artist:{artist_text}".lower().strip()
+        query = f"track:{title} artist:{main_artist}".lower().strip()
         cache_key = f"{query}|allow_compilation={allow_compilation}"
         if cache_key in search_cache:
             return search_cache[cache_key]
@@ -121,21 +123,6 @@ def _artist_match_score(wanted_artist, candidate_artist):
     return similar(str(wanted_artist), str(candidate_artist))
 
 
-def _main_sheet_artist(row):
-    artists = split_artists(str(row.get("ARTISTAS/GRUPO", "")))
-    return str(artists[0]).strip() if artists else ""
-
-
-def _album_artist_matches_main(row, result):
-    main_artist = _main_sheet_artist(row)
-    album_artists = _artist_names(result.get("album", {}).get("artists", []))
-    return any(_artist_match_score(main_artist, artist) > 0.85 for artist in album_artists)
-
-
-def _is_single_row(row):
-    return str(row.get("TIPO", "")).strip().lower() == "single"
-
-
 def score_result(row, result):
     wanted_name = str(row.get("NOME", "")).lower().strip()
     track_name = str(result.get("name", "")).lower().strip()
@@ -160,7 +147,7 @@ def score_result(row, result):
 
     if _has_unrequested_variant(wanted_name, track_name):
         return -1000
-    if _has_unrequested_pattern(wanted_name, combined, CONTEXT_PATTERNS):
+    if _has_unrequested_pattern(wanted_name, track_name, CONTEXT_PATTERNS):
         return -1000
 
     normalized_wanted = _normalize_track_title(wanted_name)
@@ -169,15 +156,23 @@ def score_result(row, result):
     if name_similarity < 0.45:
         return -1000
 
-    sheet_artists = split_artists(str(row.get("ARTISTAS/GRUPO", "")))
+    full_sheet_artist = str(row.get("ARTISTAS/GRUPO", "")).strip()
+    sheet_artists = split_artists(full_sheet_artist)
     if not sheet_artists or not result_artists:
         return -1000
 
-    # A candidate must match the requested main artist among the TRACK artists.
-    # Matching only an unrelated album artist is not enough.
+    # Testa tanto o nome completo (ex: "Tyler, The Creator", "Matheus & Kauan")
+    # quanto o primeiro pedaço (ex: "Charlie Brown Jr." em "Charlie Brown Jr., Negra Li").
     main_sheet = str(sheet_artists[0]).strip()
-    artist_scores = [_artist_match_score(main_sheet, artist) for artist in result_artists]
-    main_artist_score = max(artist_scores, default=0)
+    candidates_to_check = [full_sheet_artist, main_sheet]
+    main_artist_score = max(
+        (
+            _artist_match_score(candidate, artist)
+            for candidate in candidates_to_check
+            for artist in result_artists
+        ),
+        default=0,
+    )
     if main_artist_score <= 0.8:
         return -1000
 
@@ -219,22 +214,6 @@ def score_result(row, result):
         score -= 50
 
     return score
-
-
-def _same_track_identity(row, result):
-    wanted_name = _normalize_track_title(row.get("NOME", ""))
-    result_name = _normalize_track_title(result.get("name", ""))
-    if similar(wanted_name, result_name) < 0.92:
-        return False
-
-    sheet_artists = split_artists(str(row.get("ARTISTAS/GRUPO", "")))
-    result_artists = _artist_names(result.get("artists", []))
-    if not sheet_artists or not result_artists:
-        return False
-    return max(
-        (_artist_match_score(sheet_artists[0], artist) for artist in result_artists),
-        default=0,
-    ) > 0.8
 
 
 def choose_best(row, results, debug=False):

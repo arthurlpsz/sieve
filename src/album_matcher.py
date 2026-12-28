@@ -1,4 +1,4 @@
-from src.utils import similar,split_artists,match_year,match_date,is_compilation
+from src.utils import similar, split_artists, match_year, match_date, is_compilation
 from src.spotify_client import sp, spotify_call
 
 
@@ -10,7 +10,7 @@ def score_album_result(row, album):
 
     album_type = album.get("album_type", "")
 
-    # Nome do álbum
+    # Nome do álbum (pontuação gradual para edições Deluxe / European Version)
     name_similarity = similar(
         str(row["NOME"]),
         str(album["name"])
@@ -18,21 +18,23 @@ def score_album_result(row, album):
 
     if name_similarity > 0.8:
         score += 40
+    elif name_similarity > 0.65:
+        score += 25
 
-    # Artistas
+    # Artistas: testa tanto o nome completo (ex: "Tyler, The Creator", "Matheus & Kauan")
+    # quanto os pedaços de split_artists().
     album_artists = [
         a["name"]
         for a in album["artists"]
     ]
 
-    sheet_artists = split_artists(
-        row["ARTISTAS/GRUPO"]
-    )
+    full_sheet_artist = str(row["ARTISTAS/GRUPO"]).strip()
+    sheet_artists = split_artists(full_sheet_artist)
 
     main_sheet_artist = (
         sheet_artists[0]
         if sheet_artists
-        else ""
+        else full_sheet_artist
     )
 
     main_album_artist = (
@@ -41,21 +43,21 @@ def score_album_result(row, album):
         else ""
     )
 
-    if similar(
-        main_sheet_artist,
-        main_album_artist
-    ) > 0.9:
+    candidates_to_check = [full_sheet_artist, main_sheet_artist]
 
+    if any(
+        similar(candidate, main_album_artist) > 0.9
+        for candidate in candidates_to_check
+        if candidate
+    ):
         score += 30
-
     elif any(
         similar(sa, ra) > 0.8
-        for sa in sheet_artists
+        for sa in (candidates_to_check + sheet_artists)
         for ra in album_artists
+        if sa
     ):
-
         score += 20
-
     else:
         # Em compilações é comum o Spotify usar "Various Artists".
         if not (
@@ -69,34 +71,26 @@ def score_album_result(row, album):
         row["ESTREIA"],
         album["release_date"]
     ):
-
         score += 25
-
     elif match_year(
         row["ESTREIA"],
         album["release_date"]
     ):
-
         score += 15
 
     # Tipo
     if album_type == "compilation":
-
         if user_wants_compilation:
             score += 30
         else:
             score -= 20
-
     elif album_type == "album":
-
         if user_wants_compilation:
             score -= 10
         else:
             score += 10
-
     elif album_type == "single":
         score -= 20
-
     elif album_type == "ep":
         score -= 15
 
@@ -104,32 +98,24 @@ def score_album_result(row, album):
     expected_tracks = get_expected_track_count(row)
 
     if expected_tracks is not None:
-
-        spotify_tracks = album.get(
-            "total_tracks",
-            0
-        )
+        spotify_tracks = album.get("total_tracks", 0)
 
         try:
-            difference = abs(
-                expected_tracks - int(spotify_tracks)
-            )
+            difference = abs(expected_tracks - int(spotify_tracks))
         except (TypeError, ValueError):
             difference = None
 
         if difference == 0:
             score += 30
-
         elif difference is not None and difference <= 2:
             score += 15
-
         elif difference is not None and difference <= 5:
             score += 5
-
         elif difference is not None:
             score -= 5
 
     return score
+
 
 def count_explicit_tracks(album_id):
     """Conta faixas explicit; usada apenas no desempate de álbuns."""
@@ -162,12 +148,11 @@ def count_explicit_tracks(album_id):
 
     return explicit_count, total
 
-def choose_best_album(row, results, debug=False):
 
+def choose_best_album(row, results, debug=False):
     if not results:
         if debug:
             print("Nenhum álbum retornado pelo Spotify.")
-
         return None
 
     scored = []
@@ -206,7 +191,6 @@ def choose_best_album(row, results, debug=False):
                 f"Nenhum álbum atingiu a pontuação mínima. "
                 f"Melhor pontuação: {best_score}."
             )
-
         return None
 
     tied = [
@@ -221,7 +205,6 @@ def choose_best_album(row, results, debug=False):
                 f"Melhor álbum selecionado: {tied[0]['name']} "
                 f"(score: {best_score})"
             )
-
         return tied[0]
 
     if debug:
@@ -234,11 +217,7 @@ def choose_best_album(row, results, debug=False):
 
     for album in tied:
         explicit_count, total = count_explicit_tracks(album["id"])
-
-        explicit_info[album["id"]] = (
-            explicit_count,
-            total
-        )
+        explicit_info[album["id"]] = (explicit_count, total)
 
         if debug:
             print(
@@ -251,22 +230,27 @@ def choose_best_album(row, results, debug=False):
         key=lambda album: explicit_info[album["id"]][0]
     )
 
-def _collect_albums(query):
+
+def _collect_albums(query, wanted_name=""):
     results = spotify_call(
         sp.search,
         q=query,
         type="album",
         limit=20
     )
+    wanted_lower = str(wanted_name).lower()
+    blocked_terms = ("karaoke", "instrumental", "commentary")
+
     albums = []
     for album in results.get("albums", {}).get("items", []):
         album_id = album.get("id")
         if not album_id:
             continue
         album_name = str(album.get("name", "")).lower()
+        # Só descarta o termo se ele NÃO fizer parte do nome pedido (ex: "(Un)Commentary").
         if any(
-            term in album_name
-            for term in ("karaoke", "instrumental", "commentary")
+            term in album_name and term not in wanted_lower
+            for term in blocked_terms
         ):
             continue
         albums.append(album)
@@ -291,7 +275,8 @@ def search_album(nome, artista, tipo="", album_search_cache=None):
 
     # Primeira tentativa: título e artista principal.
     albums = _collect_albums(
-        f"album:{nome_texto} artist:{main_artist}"
+        f"album:{nome_texto} artist:{main_artist}",
+        wanted_name=nome_texto,
     )
     album_search_cache[cache_key] = albums
     return albums
@@ -307,25 +292,18 @@ def search_album_fallback(nome, album_search_cache=None):
     if cache_key in album_search_cache:
         return album_search_cache[cache_key]
 
-    albums = _collect_albums(f"album:{nome_texto}")
+    albums = _collect_albums(f"album:{nome_texto}", wanted_name=nome_texto)
     album_search_cache[cache_key] = albums
     return albums
 
+
 def get_expected_track_count(row):
-
     try:
-
         qtd = row.get("QTD")
-
         if qtd is None:
             return None
-
         if str(qtd).strip() == "":
             return None
-
         return int(float(qtd))
-
     except (TypeError, ValueError):
-
         return None
-
