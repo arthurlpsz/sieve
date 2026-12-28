@@ -40,47 +40,9 @@ st.set_page_config(
     initial_sidebar_state="expanded",
 )
 
-st.markdown(
-    """
-    <style>
-    .block-container {
-        padding-top: 3.2rem;
-        padding-bottom: 2rem;
-    }
-    [data-testid="stHeaderActionElements"] {
-        display: none;
-    }
-    div[data-testid="stMetricValue"] {
-        font-size: 1.75rem;
-        font-weight: 700;
-        color: #38BDF8;
-    }
-    .sieve-status-ok {
-        background: rgba(56, 189, 248, 0.10);
-        border: 1px solid rgba(56, 189, 248, 0.35);
-        color: #E0F2FE;
-        padding: 0.55rem 0.85rem;
-        border-radius: 0.5rem;
-        font-size: 0.88rem;
-        font-weight: 500;
-    }
-    div[data-testid="stMetricLabel"] {
-        font-size: 0.9rem;
-        color: #B3B3B3;
-    }
-    .stTabs [data-baseweb="tab-list"] {
-        gap: 1.2rem;
-    }
-    .stTabs [data-baseweb="tab"] {
-        font-size: 0.98rem;
-        font-weight: 600;
-        padding-top: 0.6rem;
-        padding-bottom: 0.6rem;
-    }
-    </style>
-    """,
-    unsafe_allow_html=True,
-)
+css_path = Path("assets/style.css")
+if css_path.exists():
+    st.markdown(f"<style>{css_path.read_text(encoding='utf-8')}</style>", unsafe_allow_html=True)
 
 DEFAULT_XLSX = Path("Musicas_Curtidas.xlsx")
 
@@ -92,20 +54,30 @@ if "user_playlists" not in st.session_state:
     st.session_state["user_playlists"] = None
 
 
-def style_chart(fig, title: str):
+def style_chart(fig, title: str, height: int = 330, show_legend: bool = True):
     """Padroniza o visual dos gráficos Plotly para máxima legibilidade no tema escuro."""
     fig.update_layout(
         template="plotly_dark",
-        title=dict(text=title, font=dict(size=16, color="#FFFFFF")),
-        paper_bgcolor="rgba(255,255,255,0.02)",
+        height=height,
+        title=dict(text=title, font=dict(size=15, color="#F8FAFC"), x=0, xanchor="left"),
+        paper_bgcolor="rgba(0,0,0,0)",
         plot_bgcolor="rgba(0,0,0,0)",
-        font=dict(size=13, color="#E2E8F0"),
-        margin=dict(t=55, b=45, l=45, r=25),
-        legend=dict(orientation="h", yanchor="bottom", y=-0.22, xanchor="center", x=0.5, title_text=""),
-        hoverlabel=dict(bgcolor="#1E293B", font_size=13),
+        font=dict(family="Poppins, sans-serif", size=12, color="#CBD5E1"),
+        margin=dict(t=46, b=24, l=36, r=16),
+        showlegend=show_legend,
+        legend=dict(
+            orientation="h",
+            yanchor="bottom",
+            y=1.01,
+            xanchor="right",
+            x=1.0,
+            title_text="",
+            font=dict(size=11, color="#CBD5E1"),
+        ),
+        hoverlabel=dict(bgcolor="#1E293B", bordercolor="#334155", font_size=12),
     )
-    fig.update_xaxes(showgrid=False, title_font=dict(size=12, color="#94A3B8"))
-    fig.update_yaxes(gridcolor="rgba(255,255,255,0.08)", title_font=dict(size=12, color="#94A3B8"))
+    fig.update_xaxes(showgrid=False, title_font=dict(size=11, color="#94A3B8"))
+    fig.update_yaxes(gridcolor="rgba(255,255,255,0.06)", title_font=dict(size=11, color="#94A3B8"))
     return fig
 
 
@@ -138,35 +110,56 @@ def render_spotify_auth_box(key_prefix: str = "default"):
 # SIDEBAR
 # ==============================================================================
 with st.sidebar:
-    st.image("assets/sieve-logo.svg", width=138)
-    st.caption("Processamento 100% local — sem envio de dados a sites externos.")
+    st.image("assets/sieve-logo.svg", width=132)
+    st.caption("Processamento local • sem envio a terceiros")
 
     if has_valid_token():
-        st.markdown('<div class="sieve-status-ok">Spotify conectado</div>', unsafe_allow_html=True)
+        st.markdown(
+            '<div class="sieve-status-pill"><span class="sieve-dot sieve-dot-ok"></span>Spotify conectado</div>',
+            unsafe_allow_html=True,
+        )
     elif has_saved_credentials():
-        st.info("Credenciais salvas (login pendente)")
+        st.markdown(
+            '<div class="sieve-status-pill"><span class="sieve-dot sieve-dot-warn"></span>Login pendente</div>',
+            unsafe_allow_html=True,
+        )
     else:
-        st.warning("Credenciais não configuradas")
+        st.markdown(
+            '<div class="sieve-status-pill"><span class="sieve-dot sieve-dot-off"></span>Sem credenciais</div>',
+            unsafe_allow_html=True,
+        )
 
     st.divider()
-    st.subheader("Arquivos da Biblioteca")
+    st.subheader("Fontes de Dados")
 
     uploaded_xlsx = st.file_uploader(
-        "Planilha Excel (Musicas_Curtidas.xlsx)",
+        "Planilha Excel (.xlsx)",
         type=["xlsx"],
-        help="Se não enviar, usa o arquivo Musicas_Curtidas.xlsx da pasta do projeto.",
+        help="Se não enviar, carrega automaticamente o Musicas_Curtidas.xlsx da pasta.",
     )
     xlsx_source = uploaded_xlsx if uploaded_xlsx is not None else (DEFAULT_XLSX if DEFAULT_XLSX.exists() else None)
 
-    uploaded_csv = st.file_uploader(
-        "CSV do Spotify (opcional)",
-        type=["csv"],
-        help="Envie um CSV salvo ou exporte direto na aba Exportar do Spotify.",
-    )
+    if uploaded_xlsx is not None:
+        st.caption(f"Ativa: `{uploaded_xlsx.name}`")
+    elif DEFAULT_XLSX.exists():
+        st.caption("Ativa: `Musicas_Curtidas.xlsx` (pasta local)")
+    else:
+        st.caption("Nenhuma planilha carregada")
 
-    if uploaded_csv is not None:
-        st.session_state["exported_df"] = pd.read_csv(uploaded_csv)
-        st.session_state["exported_label"] = uploaded_csv.name
+    with st.expander("Importar CSV manual", expanded=False):
+        uploaded_csv = st.file_uploader(
+            "Arquivo CSV do Spotify",
+            type=["csv"],
+            help="Opcional: substitui a exportação feita pela aba Exportar do Spotify.",
+        )
+        if uploaded_csv is not None:
+            st.session_state["exported_df"] = pd.read_csv(uploaded_csv)
+            st.session_state["exported_label"] = uploaded_csv.name
+
+    if st.session_state.get("exported_df") is not None:
+        lbl = st.session_state.get("exported_label") or "Spotify"
+        cnt = len(st.session_state["exported_df"])
+        st.caption(f"Spotify em memória: `{lbl}` ({cnt} faixas)")
 
 excel_rows = []
 excel_df = pd.DataFrame()
@@ -181,134 +174,237 @@ spotify_df = st.session_state.get("exported_df")
 # ==============================================================================
 # ABAS PRINCIPAIS
 # ==============================================================================
-tab_dash, tab_export, tab_compare, tab_migrate, tab_creds = st.tabs(
-    [
-        "Dashboard",
-        "Exportar do Spotify",
-        "Comparar Biblioteca",
-        "Migrar para o Spotify",
-        "Credenciais e Cache",
-    ]
+OPCOES_MENU = {
+    "Dashboard": ":material/bar_chart: Dashboard",
+    "Exportar do Spotify": ":material/download: Exportar do Spotify",
+    "Comparar Biblioteca": ":material/compare_arrows: Comparar Biblioteca",
+    "Migrar para o Spotify": ":material/cloud_upload: Migrar para o Spotify",
+    "Credenciais e Cache": ":material/settings: Credenciais e Cache",
+}
+
+aba_ativa = st.segmented_control(
+    "Navegação",
+    options=list(OPCOES_MENU.keys()),
+    format_func=lambda key: OPCOES_MENU[key],
+    default="Dashboard",
+    label_visibility="collapsed",
+    width="stretch",
 )
+
+# Garante que nunca fique None se o usuário clicar na aba já ativa
+if not aba_ativa:
+    aba_ativa = "Dashboard"
 
 # ------------------------------------------------------------------------------
 # ABA 1: DASHBOARD DA BIBLIOTECA
 # ------------------------------------------------------------------------------
-with tab_dash:
-    st.header("Dashboard da Biblioteca Musical")
+def _render_excel_dashboard(df_ex: pd.DataFrame, source_name: str):
+    st.markdown(f'<div class="sieve-source-tag">Fonte ativa: <strong>{source_name}</strong></div>', unsafe_allow_html=True)
+    stats_ex = compute_excel_dashboard_stats(df_ex)
 
-    if excel_df.empty and (spotify_df is None or spotify_df.empty):
-        st.info("Carregue `Musicas_Curtidas.xlsx` ou exporte uma playlist do Spotify para visualizar as estatísticas.")
-    else:
-        if not excel_df.empty:
-            st.subheader("Planilha (Musicas_Curtidas.xlsx)")
-            stats_ex = compute_excel_dashboard_stats(excel_df)
+    total_reg = max(stats_ex["total_registros"], 1)
 
+    st.markdown('<div class="sieve-kpi-row">', unsafe_allow_html=True)
+    k1, k2, k3, k4, k5 = st.columns(5)
+    with k1:
+        with st.container(border=True):
+            st.metric("Registros", f"{stats_ex['total_registros']:,}".replace(",", "."), help="Total de linhas na planilha")
+    with k2:
+        with st.container(border=True):
+            st.metric("Faixas (QTD)", f"{stats_ex['total_qtd']:,}".replace(",", "."))
+    with k3:
+        with st.container(border=True):
+            st.metric("Singles", f"{stats_ex['singles']:,}".replace(",", "."), delta_color="off")
+    with k4:
+        with st.container(border=True):
+            st.metric("Álbuns / EPs", f"{stats_ex['colecoes']:,}".replace(",", "."), delta_color="off")
+    with k5:
+        with st.container(border=True):
+            st.metric("Artistas Únicos", f"{stats_ex['artistas_unicos']:,}".replace(",", "."))
+    st.markdown("</div>", unsafe_allow_html=True)
+
+    col_a, col_b = st.columns([1.15, 1.0])
+    with col_a:
+        with st.container(border=True):
+            df_aba = stats_ex["por_aba"].rename(columns={"Colecoes": "Álbuns / EPs"})
+            fig_aba = px.bar(
+                df_aba,
+                x="Período (Aba)",
+                y=["Singles", "Álbuns / EPs"],
+                barmode="group",
+                text_auto=True,
+                labels={"value": "Registros", "variable": ""},
+                color_discrete_sequence=["#38BDF8", "#818CF8"],
+            )
+            fig_aba.update_traces(textposition="outside", textfont_size=11)
+            fig_aba.update_xaxes(title_text=None)
+            st.plotly_chart(style_chart(fig_aba, "Registros por Período", height=325), width="stretch")
+
+    with col_b:
+        with st.container(border=True):
+            df_tipo = stats_ex["por_tipo"].copy()
+            total_pie = max(df_tipo["Registros"].sum(), 1)
+            df_tipo["LabelLegenda"] = df_tipo.apply(
+                lambda r: f"{r['Tipo']} ({r['Registros'] / total_pie * 100:.1f}%)",
+                axis=1,
+            )
+            fig_tipo = px.pie(
+                df_tipo,
+                names="LabelLegenda",
+                values="Registros",
+                hole=0.62,
+                color_discrete_sequence=["#38BDF8", "#818CF8", "#22D3EE", "#64748B"],
+            )
+            fig_tipo.update_traces(
+                textinfo="none",
+                hovertemplate="<b>%{label}</b><br>%{value} registros<extra></extra>",
+            )
+            fig_tipo = style_chart(fig_tipo, "Distribuição por Tipo", height=325)
+            fig_tipo.update_layout(
+                legend=dict(
+                    orientation="v",
+                    yanchor="middle",
+                    y=0.5,
+                    xanchor="left",
+                    x=1.02,
+                    font=dict(size=12, color="#E2E8F0"),
+                ),
+                margin=dict(t=46, b=16, l=16, r=120),
+                annotations=[
+                    dict(
+                        text=f"<b>{stats_ex['total_registros']:,}</b><br><span style='font-size:11px;color:#94A3B8'>registros</span>".replace(",", "."),
+                        x=0.5,
+                        y=0.5,
+                        font=dict(size=20, color="#F8FAFC"),
+                        showarrow=False,
+                    )
+                ],
+            )
+            st.plotly_chart(fig_tipo, width="stretch")
+
+    col_c, col_d = st.columns(2)
+    with col_c:
+        if not stats_ex["por_ano"].empty:
             with st.container(border=True):
-                c1, c2, c3, c4, c5 = st.columns(5)
-                c1.metric("Registros no Excel", f"{stats_ex['total_registros']:,}".replace(",", "."))
-                c2.metric("Faixas (Soma QTD)", f"{stats_ex['total_qtd']:,}".replace(",", "."))
-                c3.metric("Singles", f"{stats_ex['singles']:,}".replace(",", "."))
-                c4.metric("Álbuns / EPs / Comp.", f"{stats_ex['colecoes']:,}".replace(",", "."))
-                c5.metric("Artistas Únicos", f"{stats_ex['artistas_unicos']:,}".replace(",", "."))
+                fig_ano = px.area(
+                    stats_ex["por_ano"],
+                    x="Ano",
+                    y="Registros",
+                    color_discrete_sequence=["#38BDF8"],
+                )
+                fig_ano.update_traces(
+                    line=dict(width=2.2),
+                    fillcolor="rgba(56, 189, 248, 0.16)",
+                )
+                fig_ano.update_xaxes(title_text=None)
+                st.plotly_chart(style_chart(fig_ano, "Evolução por Ano de Estreia", height=320, show_legend=False), width="stretch")
 
-            col_a, col_b = st.columns(2)
-            with col_a:
-                df_aba = stats_ex["por_aba"].rename(columns={"Colecoes": "Álbuns / EPs"})
-                fig_aba = px.bar(
-                    df_aba,
-                    x="Período (Aba)",
-                    y=["Singles", "Álbuns / EPs"],
-                    barmode="group",
+    with col_d:
+        if not stats_ex["top_artistas"].empty:
+            with st.container(border=True):
+                fig_art = px.bar(
+                    stats_ex["top_artistas"].sort_values("Registros"),
+                    x="Registros",
+                    y="Artista",
+                    orientation="h",
                     text_auto=True,
-                    labels={"value": "Registros", "variable": ""},
-                    color_discrete_sequence=["#38BDF8", "#818CF8"],
+                    color_discrete_sequence=["#38BDF8"],
                 )
-                fig_aba.update_traces(textposition="outside")
-                st.plotly_chart(style_chart(fig_aba, "Registros por Período (Abas do Excel)"), width="stretch")
+                fig_art.update_traces(textposition="outside", textfont_size=11)
+                fig_art.update_yaxes(title_text=None)
+                st.plotly_chart(style_chart(fig_art, "Top 15 Artistas na Planilha", height=320, show_legend=False), width="stretch")
 
-            with col_b:
-                fig_tipo = px.pie(
-                    stats_ex["por_tipo"],
-                    names="Tipo",
-                    values="Registros",
-                    hole=0.52,
-                    color_discrete_sequence=["#38BDF8", "#818CF8", "#22D3EE", "#94A3B8"],
-                )
-                fig_tipo.update_traces(
-                    texttemplate="%{label} %{percent:.1%}",
-                    textfont_size=12,
-                )
-                st.plotly_chart(style_chart(fig_tipo, "Distribuição por Tipo"), width="stretch")
 
-            col_c, col_d = st.columns(2)
-            with col_c:
-                if not stats_ex["por_ano"].empty:
-                    fig_ano = px.area(
-                        stats_ex["por_ano"],
-                        x="Ano",
-                        y="Registros",
-                        color_discrete_sequence=["#38BDF8"],
-                    )
-                    fig_ano.update_traces(line=dict(width=2.5))
-                    st.plotly_chart(style_chart(fig_ano, "Evolução por Ano de Estreia"), width="stretch")
+def _render_spotify_dashboard(df_sp: pd.DataFrame, source_label: str):
+    st.markdown(f'<div class="sieve-source-tag">Fonte ativa: <strong>{source_label}</strong></div>', unsafe_allow_html=True)
+    stats_sp = compute_spotify_dashboard_stats(df_sp)
 
-            with col_d:
-                if not stats_ex["top_artistas"].empty:
-                    fig_art = px.bar(
-                        stats_ex["top_artistas"].sort_values("Registros"),
-                        x="Registros",
-                        y="Artista",
-                        orientation="h",
-                        text_auto=True,
-                        color_discrete_sequence=["#38BDF8"],
-                    )
-                    fig_art.update_traces(textposition="outside")
-                    st.plotly_chart(style_chart(fig_art, "Top 15 Artistas na Planilha"), width="stretch")
+    st.markdown('<div class="sieve-kpi-row">', unsafe_allow_html=True)
+    s1, s2, s3, s4, s5 = st.columns(5)
+    with s1:
+        with st.container(border=True):
+            st.metric("Faixas", f"{stats_sp['total_faixas']:,}".replace(",", "."))
+    with s2:
+        with st.container(border=True):
+            st.metric("Álbuns Únicos", f"{stats_sp['albuns_unicos']:,}".replace(",", "."))
+    with s3:
+        with st.container(border=True):
+            st.metric("Artistas Únicos", f"{stats_sp['artistas_unicos']:,}".replace(",", "."))
+    with s4:
+        with st.container(border=True):
+            st.metric("Duração Total", f"{stats_sp['duracao_horas']} h")
+    with s5:
+        with st.container(border=True):
+            st.metric("Explicit", f"{stats_sp['explicit_pct']}%")
+    st.markdown("</div>", unsafe_allow_html=True)
 
-        if spotify_df is not None and not spotify_df.empty:
-            st.divider()
-            st.subheader(f"Spotify — {st.session_state['exported_label'] or 'Exportação Atual'}")
-            stats_sp = compute_spotify_dashboard_stats(spotify_df)
+    if stats_sp["undefined_cnt"] > 0:
+        st.warning(f"Detectados {stats_sp['undefined_cnt']} registro(s) `undefined` (arquivos locais ou faixas indisponíveis).")
 
+    sc1, sc2 = st.columns(2)
+    with sc1:
+        if not stats_sp["top_artistas"].empty:
             with st.container(border=True):
-                s1, s2, s3, s4, s5 = st.columns(5)
-                s1.metric("Faixas no Spotify", f"{stats_sp['total_faixas']:,}".replace(",", "."))
-                s2.metric("Álbuns Únicos", f"{stats_sp['albuns_unicos']:,}".replace(",", "."))
-                s3.metric("Artistas Únicos", f"{stats_sp['artistas_unicos']:,}".replace(",", "."))
-                s4.metric("Duração Total", f"{stats_sp['duracao_horas']} h")
-                s5.metric("Faixas Explicit", f"{stats_sp['explicit_pct']}%")
+                fig_sp_art = px.bar(
+                    stats_sp["top_artistas"].sort_values("Faixas"),
+                    x="Faixas",
+                    y="Artista",
+                    orientation="h",
+                    text_auto=True,
+                    color_discrete_sequence=["#38BDF8"],
+                )
+                fig_sp_art.update_traces(textposition="outside", textfont_size=11)
+                fig_sp_art.update_yaxes(title_text=None)
+                st.plotly_chart(style_chart(fig_sp_art, "Top 15 Artistas no Spotify", height=340, show_legend=False), width="stretch")
+    with sc2:
+        if not stats_sp["por_ano"].empty:
+            with st.container(border=True):
+                fig_sp_yr = px.bar(
+                    stats_sp["por_ano"],
+                    x="Ano",
+                    y="Faixas",
+                    color_discrete_sequence=["#818CF8"],
+                )
+                fig_sp_yr.update_xaxes(title_text=None)
+                st.plotly_chart(style_chart(fig_sp_yr, "Faixas por Ano de Lançamento", height=340, show_legend=False), width="stretch")
 
-            if stats_sp["undefined_cnt"] > 0:
-                st.warning(f"Detectados {stats_sp['undefined_cnt']} registro(s) `undefined` (arquivos locais ou faixas indisponíveis).")
 
-            sc1, sc2 = st.columns(2)
-            with sc1:
-                if not stats_sp["top_artistas"].empty:
-                    fig_sp_art = px.bar(
-                        stats_sp["top_artistas"].sort_values("Faixas"),
-                        x="Faixas",
-                        y="Artista",
-                        orientation="h",
-                        text_auto=True,
-                        color_discrete_sequence=["#38BDF8"],
-                    )
-                    fig_sp_art.update_traces(textposition="outside")
-                    st.plotly_chart(style_chart(fig_sp_art, "Top 15 Artistas no Spotify"), width="stretch")
-            with sc2:
-                if not stats_sp["por_ano"].empty:
-                    fig_sp_yr = px.bar(
-                        stats_sp["por_ano"],
-                        x="Ano",
-                        y="Faixas",
-                        color_discrete_sequence=["#38BDF8"],
-                    )
-                    st.plotly_chart(style_chart(fig_sp_yr, "Faixas por Ano de Lançamento (Spotify)"), width="stretch")
+if aba_ativa == "Dashboard":
+    has_ex = not excel_df.empty
+    has_sp = spotify_df is not None and not spotify_df.empty
+
+    if not has_ex and not has_sp:
+        st.subheader("Visão Geral da Biblioteca")
+        st.info("Carregue `Musicas_Curtidas.xlsx` na barra lateral ou exporte uma playlist na aba **Exportar do Spotify**.")
+    elif has_ex and has_sp:
+        h_col, sel_col = st.columns([2.2, 1.3])
+        with h_col:
+            st.subheader("Visão Geral da Biblioteca")
+        with sel_col:
+            visao = st.radio(
+                "Visualizar:",
+                ["Planilha Excel", "Spotify"],
+                horizontal=True,
+                label_visibility="collapsed",
+            )
+        if visao == "Planilha Excel":
+            ex_name = uploaded_xlsx.name if uploaded_xlsx is not None else "Musicas_Curtidas.xlsx"
+            _render_excel_dashboard(excel_df, ex_name)
+        else:
+            _render_spotify_dashboard(spotify_df, st.session_state.get("exported_label") or "Exportação Atual")
+    elif has_ex:
+        st.subheader("Visão Geral da Biblioteca")
+        ex_name = uploaded_xlsx.name if uploaded_xlsx is not None else "Musicas_Curtidas.xlsx"
+        _render_excel_dashboard(excel_df, ex_name)
+    else:
+        st.subheader("Visão Geral da Biblioteca")
+        _render_spotify_dashboard(spotify_df, st.session_state.get("exported_label") or "Exportação Atual")
+
 
 # ------------------------------------------------------------------------------
 # ABA 2: EXPORTAÇÃO PRÓPRIA DO SPOTIFY
 # ------------------------------------------------------------------------------
-with tab_export:
+elif aba_ativa == "Exportar do Spotify":
     st.header("Exportação Direta do Spotify")
     st.write(
         "Exporte todas as suas Músicas Curtidas ou qualquer Playlist pela Spotify Web API, "
@@ -340,10 +436,9 @@ with tab_export:
 
         if modo == "Playlist da minha conta":
             pls = st.session_state.get("user_playlists") or []
-            col_sel, col_ref = st.columns([5, 1])
+            col_sel, col_ref = st.columns([5, 1], vertical_alignment="bottom")
             with col_ref:
-                st.write("")
-                if st.button("Atualizar lista"):
+                if st.button("Atualizar lista", icon=":material/refresh:", use_container_width=True):
                     try:
                         sp_client = get_spotify_client(interactive=False, open_browser=False)
                         st.session_state["user_playlists"] = list_user_playlists(sp_client)
@@ -359,22 +454,27 @@ with tab_export:
                 selected_playlist_id = chosen["id"]
                 selected_playlist_name = chosen["name"]
 
+                vis = "Pública" if chosen["public"] else "Privada"
+                ext_url = chosen.get("external_url", "")
+                link_html = f' • <a href="{ext_url}" target="_blank" class="sieve-link">Abrir no Spotify ↗</a>' if ext_url else ""
+
                 with st.container(border=True):
-                    img_col, info_col = st.columns([1, 5])
+                    img_col, info_col = st.columns([1, 6], vertical_alignment="center")
                     with img_col:
                         if chosen.get("image_url"):
-                            st.image(chosen["image_url"], width=110)
+                            st.image(chosen["image_url"], width=104)
                         else:
                             st.caption("Sem capa")
                     with info_col:
-                        st.subheader(chosen["name"])
-                        st.write(f"**Faixas:** {chosen['tracks_total']}  |  **Criador:** {chosen['owner'] or 'Você'}")
-                        vis = "Pública" if chosen["public"] else "Privada"
-                        ext_url = chosen.get("external_url", "")
-                        if ext_url:
-                            st.caption(f"Visibilidade: {vis}  •  [Abrir no Spotify]({ext_url})")
-                        else:
-                            st.caption(f"Visibilidade: {vis}")
+                        st.markdown(f'<div class="sieve-pl-title">{chosen["name"]}</div>', unsafe_allow_html=True)
+                        st.markdown(
+                            f'<div class="sieve-pl-meta">'
+                            f'<strong>{chosen["tracks_total"]}</strong> faixas &nbsp;•&nbsp; '
+                            f'Criador: <strong>{chosen["owner"] or "Você"}</strong> &nbsp;•&nbsp; '
+                            f'{vis}{link_html}'
+                            f'</div>',
+                            unsafe_allow_html=True,
+                        )
 
         elif modo == "Playlist por Link / ID":
             pl_input = st.text_input("Cole o link ou ID da playlist do Spotify:")
@@ -438,7 +538,7 @@ with tab_export:
 # ------------------------------------------------------------------------------
 # ABA 3: COMPARAÇÃO INTEGRADA
 # ------------------------------------------------------------------------------
-with tab_compare:
+elif aba_ativa == "Comparar Biblioteca":
     st.header("Comparar Musicas_Curtidas.xlsx × Spotify")
 
     if excel_df.empty or spotify_df is None or spotify_df.empty:
@@ -483,7 +583,7 @@ with tab_compare:
 # ------------------------------------------------------------------------------
 # ABA 4: MIGRAR PARA O SPOTIFY
 # ------------------------------------------------------------------------------
-with tab_migrate:
+elif aba_ativa == "Migrar para o Spotify":
     st.header("Migrar Musicas_Curtidas.xlsx para o Spotify")
     st.write(
         "Busca e adiciona as faixas e álbuns da sua planilha às **Músicas Curtidas** do Spotify, "
@@ -499,7 +599,7 @@ with tab_migrate:
         escopo_opcoes = ["Planilha inteira (Musicas_Curtidas.xlsx)"]
         df_faltando_sp = pd.DataFrame()
         if spotify_df is not None and not spotify_df.empty:
-            comp_mig = compare_libraries(excel_df, spotify_df)
+            comp_mig = compare_libraries(excel_rows, spotify_df)
             df_faltando_sp = comp_mig["faltando_spotify"]
             if not df_faltando_sp.empty:
                 escopo_opcoes.insert(0, f"Apenas o que falta no Spotify ({len(df_faltando_sp)} registros)")
@@ -517,22 +617,32 @@ with tab_migrate:
         if clear_first and not dry_run:
             st.warning("Atenção: todas as suas Músicas Curtidas atuais no Spotify serão removidas antes de iniciar.")
 
+        df_mig_base = excel_df.rename(
+            columns={
+                "tipo": "TIPO",
+                "nome_raw": "NOME",
+                "artista_raw": "ARTISTAS/GRUPO",
+                "disco": "DISCO",
+                "estreia": "ESTREIA",
+                "sheet": "__aba",
+            }
+        ).copy()
+
         if escopo.startswith("Apenas o que falta"):
-            # Reconstrói as linhas originais do excel_df correspondentes ao que falta no Spotify
             chaves_faltando = set(
                 zip(
-                    df_faltando_sp["Nome"].astype(str).str.strip(),
-                    df_faltando_sp["Artista"].astype(str).str.strip(),
+                    df_faltando_sp["NOME (Excel)"].astype(str).str.strip(),
+                    df_faltando_sp["ARTISTAS/GRUPO (Excel)"].astype(str).str.strip(),
                 )
             )
-            df_target = excel_df[
-                excel_df.apply(
+            df_target = df_mig_base[
+                df_mig_base.apply(
                     lambda r: (str(r.get("NOME", "")).strip(), str(r.get("ARTISTAS/GRUPO", "")).strip()) in chaves_faltando,
                     axis=1,
                 )
             ].copy()
         else:
-            df_target = excel_df.copy()
+            df_target = df_mig_base
 
         st.caption(f"Registros selecionados para processamento: **{len(df_target)}**")
 
@@ -577,7 +687,7 @@ with tab_migrate:
 # ------------------------------------------------------------------------------
 # ABA 5: CREDENCIAIS & CACHE
 # ------------------------------------------------------------------------------
-with tab_creds:
+elif aba_ativa == "Credenciais e Cache":
     st.header("Credenciais do Spotify e Cache Local")
     cid_cur, csec_cur, ruri_cur = get_stored_credentials()
 

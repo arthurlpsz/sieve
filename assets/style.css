@@ -1,0 +1,235 @@
+@import url('https://fonts.googleapis.com/css2?family=Poppins:wght@400;500;600;700&display=swap');
+
+html, body, [class*="css"] {
+    font-family: 'Poppins', sans-serif !important;
+}
+
+.stAppDeployButton,
+[data-testid="stHeaderActionElements"] {
+    display: none !important;
+}
+
+header[data-testid="stHeader"] {
+    background: transparent;
+    height: 2.2rem;
+}
+
+.block-container {
+    padding-top: 1.5rem;
+    padding-bottom: 2.5rem;
+}
+
+section[data-testid="stSidebar"] .block-container {
+    padding-top: 1.5rem;
+}
+
+/* ==========================================================================
+   1. MENU DE ABAS (st.segmented_control — arredondado só nas pontas)
+   ========================================================================== */
+div[data-testid="stButtonGroup"] {
+    margin-bottom: 1.5rem;
+    gap: 0 !important;
+}
+
+div[data-testid="stButtonGroup"] button {
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 0.92rem !important;
+    font-weight: 500 !important;
+    min-height: 44px !important;
+    padding: 0.6rem 1.25rem !important;
+    border-radius: 0 !important;
+    cursor: pointer !important;
+    transition: all 0.18s ease !important;
+}
+
+/* Arredonda apenas o canto esquerdo do primeiro botão */
+div[data-testid="stButtonGroup"] button:first-child {
+    border-top-left-radius: 10px !important;
+    border-bottom-left-radius: 10px !important;
+}
+
+/* Arredonda apenas o canto direito do último botão */
+div[data-testid="stButtonGroup"] button:last-child {
+    border-top-right-radius: 10px !important;
+    border-bottom-right-radius: 10px !important;
+}
+
+div[data-testid="stButtonGroup"] button p {
+    margin: 0 !important;
+    padding: 0 !important;
+    font-size: 0.92rem !important;
+    line-height: 1.2 !important;
+    display: inline-flex !important;
+    align-items: center !important;
+    gap: 0.45rem !important;
+}
+
+/* Destaque suave ao passar o mouse */
+div[data-testid="stButtonGroup"] button:hover {
+    border-color: rgba(56, 189, 248, 0.45) !important;
+    color: #F8FAFC !important;
+    z-index: 2;
+}
+
+/* Mantém a borda azul do botão ativo por cima das bordas vizinhas */
+div[data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
+div[data-testid="stButtonGroup"] button[aria-checked="true"],
+div[data-testid="stButtonGroup"] button[aria-pressed="true"] {
+    z-index: 3;
+}
+
+/* ==========================================================================
+   2. ALINHAMENTO HORIZONTAL E CARDS (KPIs + Gráficos)
+   ========================================================================== */
+div[data-testid="stHorizontalBlock"] {
+    align-items: stretch !important;
+    gap: 1rem;
+}
+
+div[data-testid="column"] {
+    display: flex;
+    flex-direction: column;
+}
+
+/* Todos os containers com borda (st.container(border=True)) */
+div[data-testid="stVerticalBlockBorderWrapper"] {
+    background-color: #0F172A;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    border-radius: 12px !important;
+    padding: 1rem 1.15rem !important;
+    height: 100% !important;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+    transition: border-color 0.2s ease;
+}
+
+div[data-testid="stVerticalBlockBorderWrapper"]:hover {
+    border-color: rgba(56, 189, 248, 0.28) !important;
+}
+
+/* Métricas dentro dos cards de KPI */
+div[data-testid="stMetric"] {
+    padding: 0;
+    min-height: 78px;
+    display: flex;
+    flex-direction: column;
+    justify-content: center;
+}
+
+div[data-testid="stMetricValue"] {
+    font-size: 1.65rem;
+    font-weight: 700;
+    color: #F8FAFC;
+    line-height: 1.25;
+}
+
+div[data-testid="stMetricLabel"] {
+    font-size: 0.82rem;
+    font-weight: 500;
+    color: #94A3B8;
+}
+
+/* Destaque azul no primeiro KPI (sem precisar de wrapper <div> quebrando o DOM) */
+.sieve-kpi-row > div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:first-child div[data-testid="stMetricValue"] {
+    color: #38BDF8 !important;
+}
+
+/* ==========================================================================
+   3. PILLS DE STATUS E TAG DE FONTE
+   ========================================================================== */
+.sieve-status-pill {
+    display: inline-flex;
+    align-items: center;
+    gap: 0.5rem;
+    padding: 0.38rem 0.72rem;
+    border-radius: 999px;
+    font-size: 0.82rem;
+    font-weight: 500;
+    font-family: "Poppins, sans-serif";
+    background: rgba(255, 255, 255, 0.04);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    color: #E2E8F0;
+    margin-top: 0.25rem;
+}
+
+.sieve-dot {
+    width: 8px;
+    height: 8px;
+    border-radius: 50%;
+    display: inline-block;
+}
+
+.sieve-dot-ok {
+    background: #38BDF8;
+    box-shadow: 0 0 8px rgba(56, 189, 248, 0.65);
+}
+
+.sieve-dot-warn { background: #F59E0B; }
+.sieve-dot-off { background: #64748B; }
+
+.sieve-source-tag {
+    font-size: 0.82rem;
+    color: #94A3B8;
+    margin-top: -0.35rem;
+    margin-bottom: 0.85rem;
+}
+
+/* ==========================================================================
+   4. CARD DA PLAYLIST (Exportar do Spotify)
+   ========================================================================== */
+.sieve-pl-title {
+    font-size: 1.35rem;
+    font-weight: 700;
+    color: #F8FAFC;
+    margin-bottom: 0.35rem;
+    line-height: 1.25;
+}
+
+.sieve-pl-meta {
+    font-size: 0.9rem;
+    color: #94A3B8;
+    line-height: 1.5;
+}
+
+.sieve-pl-meta strong {
+    color: #E2E8F0;
+    font-weight: 600;
+}
+
+.sieve-link {
+    color: #38BDF8 !important;
+    text-decoration: none;
+    font-weight: 500;
+}
+
+.sieve-link:hover {
+    text-decoration: underline;
+}
+
+/* ==========================================================================
+   5. SIDEBAR (melhor espaçamento e contraste)
+   ========================================================================== */
+section[data-testid="stSidebar"] {
+    border-right: 1px solid rgba(255, 255, 255, 0.08);
+}
+
+section[data-testid="stSidebar"] [data-testid="stFileUploaderDropzone"] {
+    background-color: rgba(15, 23, 42, 0.65);
+    border: 1px dashed rgba(255, 255, 255, 0.14);
+    border-radius: 10px;
+    padding: 0.85rem;
+}
+
+section[data-testid="stSidebar"] [data-testid="stExpander"] {
+    background-color: rgba(15, 23, 42, 0.45);
+    border: 1px solid rgba(255, 255, 255, 0.08);
+    border-radius: 10px;
+    margin-top: 0.5rem;
+}
+
+section[data-testid="stSidebar"] [data-testid="stExpander"] summary p {
+    font-size: 0.86rem !important;
+    font-weight: 500 !important;
+    color: #CBD5E1 !important;
+}
