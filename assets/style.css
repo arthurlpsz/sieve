@@ -4,6 +4,7 @@ html, body, [class*="css"] {
     font-family: 'Poppins', sans-serif !important;
 }
 
+/* Remove barra de deploy e âncoras de título */
 .stAppDeployButton,
 [data-testid="stHeaderActionElements"] {
     display: none !important;
@@ -23,6 +24,12 @@ section[data-testid="stSidebar"] .block-container {
     padding-top: 1.5rem;
 }
 
+/* Títulos mais limpos */
+h1, h2, h3 {
+    letter-spacing: -0.02em;
+    color: #F8FAFC !important;
+}
+
 /* ==========================================================================
    1. MENU DE ABAS (st.segmented_control — arredondado só nas pontas)
    ========================================================================== */
@@ -33,22 +40,23 @@ div[data-testid="stButtonGroup"] {
 
 div[data-testid="stButtonGroup"] button {
     font-family: 'Poppins', sans-serif !important;
-    font-size: 0.92rem !important;
+    font-size: 0.9rem !important;
     font-weight: 500 !important;
     min-height: 44px !important;
     padding: 0.6rem 1.25rem !important;
     border-radius: 0 !important;
+    background-color: #0F172A !important;
+    border: 1px solid rgba(255, 255, 255, 0.08) !important;
+    color: #94A3B8 !important;
     cursor: pointer !important;
     transition: all 0.18s ease !important;
 }
 
-/* Arredonda apenas o canto esquerdo do primeiro botão */
 div[data-testid="stButtonGroup"] button:first-child {
     border-top-left-radius: 10px !important;
     border-bottom-left-radius: 10px !important;
 }
 
-/* Arredonda apenas o canto direito do último botão */
 div[data-testid="stButtonGroup"] button:last-child {
     border-top-right-radius: 10px !important;
     border-bottom-right-radius: 10px !important;
@@ -57,29 +65,77 @@ div[data-testid="stButtonGroup"] button:last-child {
 div[data-testid="stButtonGroup"] button p {
     margin: 0 !important;
     padding: 0 !important;
-    font-size: 0.92rem !important;
+    font-size: 0.9rem !important;
     line-height: 1.2 !important;
     display: inline-flex !important;
     align-items: center !important;
     gap: 0.45rem !important;
 }
 
-/* Destaque suave ao passar o mouse */
 div[data-testid="stButtonGroup"] button:hover {
-    border-color: rgba(56, 189, 248, 0.45) !important;
+    background-color: rgba(56, 189, 248, 0.08) !important;
+    border-color: rgba(56, 189, 248, 0.4) !important;
     color: #F8FAFC !important;
     z-index: 2;
 }
 
-/* Mantém a borda azul do botão ativo por cima das bordas vizinhas */
 div[data-testid="stButtonGroup"] button[kind="segmented_controlActive"],
 div[data-testid="stButtonGroup"] button[aria-checked="true"],
 div[data-testid="stButtonGroup"] button[aria-pressed="true"] {
+    background: linear-gradient(180deg, rgba(56, 189, 248, 0.2) 0%, rgba(14, 165, 233, 0.12) 100%) !important;
+    border-color: rgba(56, 189, 248, 0.55) !important;
+    color: #38BDF8 !important;
+    font-weight: 600 !important;
     z-index: 3;
 }
 
 /* ==========================================================================
-   2. ALINHAMENTO HORIZONTAL E CARDS (KPIs + Gráficos)
+   2. BOTÕES GERAIS (Primários, Secundários, Formulário e Download)
+   ========================================================================== */
+div.stButton > button,
+div.stDownloadButton > button,
+div.stFormSubmitButton > button {
+    font-family: 'Poppins', sans-serif !important;
+    font-size: 0.9rem !important;
+    font-weight: 600 !important;
+    min-height: 44px !important;
+    padding: 0.55rem 1.25rem !important;
+    border-radius: 10px !important;
+    cursor: pointer !important;
+    transition: all 0.2s cubic-bezier(0.4, 0, 0.2, 1) !important;
+}
+
+div.stButton > button[kind="primary"],
+div.stFormSubmitButton > button[kind="primary"] {
+    background: linear-gradient(135deg, #38BDF8 0%, #0284C7 100%) !important;
+    color: #0B0F17 !important;
+    border: none !important;
+    box-shadow: 0 4px 14px rgba(56, 189, 248, 0.25) !important;
+}
+
+div.stButton > button[kind="primary"]:hover,
+div.stFormSubmitButton > button[kind="primary"]:hover {
+    transform: translateY(-1px);
+    box-shadow: 0 6px 20px rgba(56, 189, 248, 0.4) !important;
+    filter: brightness(1.06);
+}
+
+div.stButton > button[kind="secondary"],
+div.stDownloadButton > button {
+    background-color: #0F172A !important;
+    color: #E2E8F0 !important;
+    border: 1px solid rgba(255, 255, 255, 0.12) !important;
+}
+
+div.stButton > button[kind="secondary"]:hover,
+div.stDownloadButton > button:hover {
+    border-color: rgba(56, 189, 248, 0.5) !important;
+    background-color: rgba(56, 189, 248, 0.08) !important;
+    color: #38BDF8 !important;
+}
+
+/* ==========================================================================
+   3. ALINHAMENTO HORIZONTAL E CARDS (KPIs + Gráficos)
    ========================================================================== */
 div[data-testid="stHorizontalBlock"] {
     align-items: stretch !important;
@@ -91,7 +147,6 @@ div[data-testid="column"] {
     flex-direction: column;
 }
 
-/* Todos os containers com borda (st.container(border=True)) */
 div[data-testid="stVerticalBlockBorderWrapper"] {
     background-color: #0F172A;
     border: 1px solid rgba(255, 255, 255, 0.08) !important;
@@ -108,7 +163,6 @@ div[data-testid="stVerticalBlockBorderWrapper"]:hover {
     border-color: rgba(56, 189, 248, 0.28) !important;
 }
 
-/* Métricas dentro dos cards de KPI */
 div[data-testid="stMetric"] {
     padding: 0;
     min-height: 78px;
@@ -130,13 +184,12 @@ div[data-testid="stMetricLabel"] {
     color: #94A3B8;
 }
 
-/* Destaque azul no primeiro KPI (sem precisar de wrapper <div> quebrando o DOM) */
 .sieve-kpi-row > div[data-testid="stHorizontalBlock"] > div[data-testid="column"]:first-child div[data-testid="stMetricValue"] {
     color: #38BDF8 !important;
 }
 
 /* ==========================================================================
-   3. PILLS DE STATUS E TAG DE FONTE
+   4. PILLS DE STATUS E TAG DE FONTE
    ========================================================================== */
 .sieve-status-pill {
     display: inline-flex;
@@ -146,7 +199,7 @@ div[data-testid="stMetricLabel"] {
     border-radius: 999px;
     font-size: 0.82rem;
     font-weight: 500;
-    font-family: "Poppins, sans-serif";
+    font-family: 'Poppins', sans-serif;
     background: rgba(255, 255, 255, 0.04);
     border: 1px solid rgba(255, 255, 255, 0.09);
     color: #E2E8F0;
@@ -176,7 +229,7 @@ div[data-testid="stMetricLabel"] {
 }
 
 /* ==========================================================================
-   4. CARD DA PLAYLIST (Exportar do Spotify)
+   5. CARD DA PLAYLIST (Exportar do Spotify)
    ========================================================================== */
 .sieve-pl-title {
     font-size: 1.35rem;
@@ -208,7 +261,7 @@ div[data-testid="stMetricLabel"] {
 }
 
 /* ==========================================================================
-   5. SIDEBAR (melhor espaçamento e contraste)
+   6. SIDEBAR (melhor espaçamento e contraste)
    ========================================================================== */
 section[data-testid="stSidebar"] {
     border-right: 1px solid rgba(255, 255, 255, 0.08);

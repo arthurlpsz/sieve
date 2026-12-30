@@ -195,14 +195,13 @@ aba_ativa = st.segmented_control(
 if not aba_ativa:
     aba_ativa = "Dashboard"
 
+
 # ------------------------------------------------------------------------------
 # ABA 1: DASHBOARD DA BIBLIOTECA
 # ------------------------------------------------------------------------------
 def _render_excel_dashboard(df_ex: pd.DataFrame, source_name: str):
     st.markdown(f'<div class="sieve-source-tag">Fonte ativa: <strong>{source_name}</strong></div>', unsafe_allow_html=True)
     stats_ex = compute_excel_dashboard_stats(df_ex)
-
-    total_reg = max(stats_ex["total_registros"], 1)
 
     st.markdown('<div class="sieve-kpi-row">', unsafe_allow_html=True)
     k1, k2, k3, k4, k5 = st.columns(5)
@@ -482,7 +481,7 @@ elif aba_ativa == "Exportar do Spotify":
                 selected_playlist_id = pl_input
                 selected_playlist_name = "Playlist_Spotify"
 
-        if st.button("Iniciar Exportação Completa", type="primary"):
+        if st.button("Iniciar Exportação Completa", type="primary", icon=":material/play_arrow:"):
             try:
                 sp_client = get_spotify_client(interactive=False, open_browser=False)
                 prog = st.progress(0, text="Conectando ao Spotify...")
@@ -526,6 +525,8 @@ elif aba_ativa == "Exportar do Spotify":
                 data=dataframe_to_csv_bytes(spotify_df),
                 file_name="Playlist.csv",
                 mime="text/csv",
+                icon=":material/download:",
+                use_container_width=True,
             )
         with dl2:
             st.download_button(
@@ -533,52 +534,84 @@ elif aba_ativa == "Exportar do Spotify":
                 data=dataframe_to_excel_bytes(spotify_df),
                 file_name="Spotify_Export.xlsx",
                 mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                icon=":material/download:",
+                use_container_width=True,
             )
 
 # ------------------------------------------------------------------------------
 # ABA 3: COMPARAÇÃO INTEGRADA
 # ------------------------------------------------------------------------------
 elif aba_ativa == "Comparar Biblioteca":
-    st.header("Comparar Musicas_Curtidas.xlsx × Spotify")
+    st.header("Comparar planilha e Spotify")
 
     if excel_df.empty or spotify_df is None or spotify_df.empty:
         st.info("Carregue `Musicas_Curtidas.xlsx` e uma exportação/CSV do Spotify para comparar.")
     else:
-        if st.button("Executar Comparação Completa (Ordenada por Artista)", type="primary"):
-            with st.spinner("Cruzando faixas, álbuns, versões e duplicidades..."):
-                st.session_state["comp_result"] = compare_libraries(excel_rows, spotify_df)
-
         comp = st.session_state.get("comp_result")
+
+        btn_col1, btn_col2 = st.columns([1.4, 1.0])
+        with btn_col1:
+            if st.button(
+                "Executar Comparação Completa (Ordenada por Artista)",
+                type="primary",
+                icon=":material/compare_arrows:",
+                use_container_width=True,
+            ):
+                with st.spinner("Cruzando faixas, álbuns, versões e duplicidades..."):
+                    st.session_state["comp_result"] = compare_libraries(excel_rows, spotify_df)
+                    st.rerun()
+
         if comp:
-            with st.container(border=True):
-                m1, m2, m3, m4, m5 = st.columns(5)
-                m1.metric("Cobertas no Excel", comp["cobertas_spotify"])
-                m2.metric("Faltando no Excel", len(comp["faltando_excel"]))
-                m3.metric("Faltando no Spotify", len(comp["faltando_spotify"]))
-                m4.metric("Duplicadas", len(comp["duplicadas"]))
-                m5.metric("Divergências", len(comp["divergencias"]))
+            with btn_col2:
+                xlsx_bytes = build_comparison_excel_bytes(comp, len(spotify_df), len(excel_rows))
+                st.download_button(
+                    "Baixar Relatório Completo (.xlsx com 6 abas)",
+                    data=xlsx_bytes,
+                    file_name="Comparacao_Spotify_Musicas_Curtidas_Por_Artista.xlsx",
+                    mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+                    icon=":material/download:",
+                    use_container_width=True,
+                )
 
-            xlsx_bytes = build_comparison_excel_bytes(comp, len(spotify_df), len(excel_rows))
-            st.download_button(
-                "Baixar Relatório Completo (.xlsx com 6 abas)",
-                data=xlsx_bytes,
-                file_name="Comparacao_Spotify_Musicas_Curtidas_Por_Artista.xlsx",
-                mime="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
-            )
+            st.markdown('<div class="sieve-kpi-row">', unsafe_allow_html=True)
+            m1, m2, m3, m4, m5 = st.columns(5)
+            with m1:
+                with st.container(border=True):
+                    st.metric("Cobertas no Excel", f"{comp['cobertas_spotify']:,}".replace(",", "."))
+            with m2:
+                with st.container(border=True):
+                    st.metric("Faltando no Excel", f"{len(comp['faltando_excel']):,}".replace(",", "."))
+            with m3:
+                with st.container(border=True):
+                    st.metric("Faltando no Spotify", f"{len(comp['faltando_spotify']):,}".replace(",", "."))
+            with m4:
+                with st.container(border=True):
+                    st.metric("Duplicadas", f"{len(comp['duplicadas']):,}".replace(",", "."))
+            with m5:
+                with st.container(border=True):
+                    st.metric("Divergências", f"{len(comp['divergencias']):,}".replace(",", "."))
+            st.markdown("</div>", unsafe_allow_html=True)
 
-            sub_tabs = st.tabs(
-                [
-                    f"Faltando no Excel ({len(comp['faltando_excel'])})",
-                    f"Faltando no Spotify ({len(comp['faltando_spotify'])})",
-                    f"Duplicadas ({len(comp['duplicadas'])})",
-                    f"Divergências ({len(comp['divergencias'])})",
-                    f"Conferência de Álbuns ({len(comp['conferencia_albuns'])})",
-                ]
+            sub_opcoes = {
+                "faltando_excel": f"Faltando no Excel ({len(comp['faltando_excel'])})",
+                "faltando_spotify": f"Faltando no Spotify ({len(comp['faltando_spotify'])})",
+                "duplicadas": f"Duplicadas ({len(comp['duplicadas'])})",
+                "divergencias": f"Divergências ({len(comp['divergencias'])})",
+                "conferencia_albuns": f"Conferência de Álbuns ({len(comp['conferencia_albuns'])})",
+            }
+
+            sub_ativa = st.segmented_control(
+                "Filtro da tabela",
+                options=list(sub_opcoes.keys()),
+                format_func=lambda k: sub_opcoes[k],
+                default="faltando_excel",
+                label_visibility="collapsed",
+                width="stretch",
             )
-            keys = ["faltando_excel", "faltando_spotify", "duplicadas", "divergencias", "conferencia_albuns"]
-            for st_tab, key in zip(sub_tabs, keys):
-                with st_tab:
-                    st.dataframe(comp[key], width="stretch")
+            if not sub_ativa:
+                sub_ativa = "faltando_excel"
+
+            st.dataframe(comp[sub_ativa], width="stretch")
 
 # ------------------------------------------------------------------------------
 # ABA 4: MIGRAR PARA O SPOTIFY
@@ -646,7 +679,7 @@ elif aba_ativa == "Migrar para o Spotify":
 
         st.caption(f"Registros selecionados para processamento: **{len(df_target)}**")
 
-        if st.button("Iniciar Migração para o Spotify", type="primary"):
+        if st.button("Iniciar Migração para o Spotify", type="primary", icon=":material/cloud_upload:"):
             if df_target.empty:
                 st.info("Nenhum registro pendente para enviar.")
             else:
@@ -670,11 +703,21 @@ elif aba_ativa == "Migrar para o Spotify":
             st.divider()
             prefixo = "[Simulação] " if res_mig["dry_run"] else ""
             st.subheader(f"{prefixo}Resumo da Migração")
+            st.markdown('<div class="sieve-kpi-row">', unsafe_allow_html=True)
             m1, m2, m3, m4 = st.columns(4)
-            m1.metric("Singles Adicionados", res_mig["added_tracks"])
-            m2.metric("Álbuns Adicionados", res_mig["added_albums"])
-            m3.metric("Pulados (progress.json)", res_mig["skipped"])
-            m4.metric("Não Encontrados", len(res_mig["not_found"]))
+            with m1:
+                with st.container(border=True):
+                    st.metric("Singles Adicionados", res_mig["added_tracks"])
+            with m2:
+                with st.container(border=True):
+                    st.metric("Álbuns Adicionados", res_mig["added_albums"])
+            with m3:
+                with st.container(border=True):
+                    st.metric("Pulados (progress.json)", res_mig["skipped"])
+            with m4:
+                with st.container(border=True):
+                    st.metric("Não Encontrados", len(res_mig["not_found"]))
+            st.markdown("</div>", unsafe_allow_html=True)
 
             if not res_mig["not_found"].empty:
                 with st.expander(f"Ver itens não encontrados ({len(res_mig['not_found'])})"):
@@ -695,7 +738,7 @@ elif aba_ativa == "Credenciais e Cache":
         cid_in = st.text_input("Spotify Client ID", value=cid_cur or "")
         csec_in = st.text_input("Spotify Client Secret", value=csec_cur or "", type="password")
         ruri_in = st.text_input("Redirect URI", value=ruri_cur or DEFAULT_REDIRECT_URI)
-        submitted = st.form_submit_button("Salvar no Keyring Local")
+        submitted = st.form_submit_button("Salvar no Keyring Local", type="primary")
         if submitted:
             try:
                 save_credentials(cid_in, csec_in, ruri_in)
@@ -709,7 +752,7 @@ elif aba_ativa == "Credenciais e Cache":
     st.caption(f"Local do token atual: `{TOKEN_CACHE}`")
     c_tok, c_a, c_b = st.columns(3)
     with c_tok:
-        if st.button("Resetar Token OAuth"):
+        if st.button("Resetar Token OAuth", use_container_width=True):
             if clear_oauth_token():
                 st.session_state["user_playlists"] = None
                 st.success("Token OAuth removido.")
@@ -717,7 +760,7 @@ elif aba_ativa == "Credenciais e Cache":
             else:
                 st.info("Nenhum token OAuth salvo encontrado.")
     with c_a:
-        if st.button("Limpar spotify_cache.json"):
+        if st.button("Limpar spotify_cache.json", use_container_width=True):
             p = Path("spotify_cache.json")
             if p.exists():
                 p.unlink()
@@ -725,7 +768,7 @@ elif aba_ativa == "Credenciais e Cache":
             else:
                 st.info("spotify_cache.json não encontrado.")
     with c_b:
-        if st.button("Limpar progress.json"):
+        if st.button("Limpar progress.json", use_container_width=True):
             p = Path("progress.json")
             if p.exists():
                 p.unlink()
